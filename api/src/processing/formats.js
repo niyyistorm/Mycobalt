@@ -8,6 +8,10 @@ import { friendlyServiceName } from "./service-alias.js";
 import { extractYouTubeFormats } from "./services/youtube.js";
 import { extractVimeoFormats } from "./services/vimeo.js";
 import { extractTikTokFormats } from "./services/tiktok.js";
+import { extractBilibiliFormats } from "./services/bilibili.js";
+import { extractRedditFormats } from "./services/reddit.js";
+import { extractSoundCloudFormats } from "./services/soundcloud.js";
+import { extractVkFormats } from "./services/vk.js";
 
 function mapServiceError(host, error) {
     let context;
@@ -130,6 +134,86 @@ export default async function listFormats({ host, patternMatch, params, authType
                 isAudioOnly,
                 isAudioMuted,
                 h265: params.allowH265,
+            });
+
+            if (res?.error) {
+                return mapServiceError(host, res.error);
+            }
+
+            return {
+                status: 200,
+                body: {
+                    status: "formats",
+                    ...res,
+                },
+            };
+        }
+
+        if (host === "bilibili") {
+            const res = await extractBilibiliFormats({
+                ...patternMatch,
+                isAudioOnly,
+                isAudioMuted,
+            });
+
+            if (res?.error) {
+                return mapServiceError(host, res.error);
+            }
+
+            return {
+                status: 200,
+                body: {
+                    status: "formats",
+                    ...res,
+                },
+            };
+        }
+
+        if (host === "reddit") {
+            const res = await extractRedditFormats({
+                ...patternMatch,
+                dispatcher,
+                isAudioOnly,
+                isAudioMuted,
+            });
+
+            if (res?.error) {
+                return mapServiceError(host, res.error);
+            }
+
+            return {
+                status: 200,
+                body: {
+                    status: "formats",
+                    ...res,
+                },
+            };
+        }
+
+        if (host === "soundcloud") {
+            const res = await extractSoundCloudFormats({
+                ...patternMatch,
+            });
+
+            if (res?.error) {
+                return mapServiceError(host, res.error);
+            }
+
+            return {
+                status: 200,
+                body: {
+                    status: "formats",
+                    ...res,
+                },
+            };
+        }
+
+        if (host === "vk") {
+            const res = await extractVkFormats({
+                ownerId: patternMatch.ownerId,
+                videoId: patternMatch.videoId,
+                accessKey: patternMatch.accessKey,
+                isAudioMuted,
             });
 
             if (res?.error) {

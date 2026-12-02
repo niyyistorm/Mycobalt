@@ -6,7 +6,27 @@ import { handleHlsPlaylist, isHlsResponse, probeInternalHLSTunnel } from "./inte
 const CHUNK_SIZE = BigInt(8e6); // 8 MB
 const min = (a, b) => a < b ? a : b;
 
-const serviceNeedsChunks = new Set(["youtube", "vk"]);
+const serviceNeedsChunks = new Set(["youtube", "vk", "bilibili"]);
+
+function buildStreamHeaders(streamInfo) {
+    const incoming = {};
+    for (const [k, v] of (streamInfo.headers || [])) {
+        const lower = String(k).toLowerCase();
+        if (lower === 'host' || lower === 'connection' || lower === 'range' || lower === 'user-agent') {
+            continue;
+        }
+        incoming[lower] = String(v);
+    }
+    return {
+        ...incoming,
+        ...getHeaders(streamInfo.service),
+    };
+}
+
+function parseContentRangeTotal(headerVal) {
+    const match = String(headerVal || "").match(/\/(\d+)\s*$/);
+    return match ? BigInt(match[1]) : 0n;
+}
 
 async function* readChunks(streamInfo, size) {
     let read = 0n, consecutiveTransplants = 0;
@@ -15,10 +35,11 @@ async function* readChunks(streamInfo, size) {
             throw new Error("controller aborted");
         }
 
+        const end = min(read + CHUNK_SIZE - 1n, size - 1n);
         const chunk = await request(streamInfo.url, {
             headers: {
-                ...getHeaders(streamInfo.service),
-                Range: `bytes=${read}-${read + CHUNK_SIZE}`
+                ...buildStreamHeaders(streamInfo),
+                Range: `bytes=${read}-${end}`
             },
             dispatcher: streamInfo.dispatcher,
             signal: streamInfo.controller.signal,
@@ -41,7 +62,7 @@ async function* readChunks(streamInfo, size) {
 
         consecutiveTransplants = 0;
 
-        const expected = min(CHUNK_SIZE, size - read);
+        const expected = end - read + 1n;
         const rawLength = chunk.headers['content-length'];
         const headerSize = rawLength && /^\d+$/.test(String(rawLength)) ? BigInt(rawLength) : null;
 
@@ -75,15 +96,42 @@ async function handleChunkedStream(streamInfo, res) {
 
     try {
         let req, attempts = 3;
+        let size = 0n;
+        let contentType = null;
+
         while (attempts--) {
+            const headers = buildStreamHeaders(streamInfo);
             req = await fetch(streamInfo.url, {
-                headers: getHeaders(streamInfo.service),
+                headers,
                 method: 'HEAD',
                 dispatcher: streamInfo.dispatcher,
                 signal
             });
 
             streamInfo.url = req.url;
+            const rawLength = req.headers.get('content-length');
+            size = req.status === 200 && rawLength && /^\d+$/.test(rawLength) ? BigInt(rawLength) : 0n;
+            contentType = req.headers.get('content-type');
+
+            // Some CDNs (e.g. Bilibili Akamai) reject HEAD with 403/567 but support bounded GET Range
+            if (size <= 0n) {
+                const probeRes = await fetch(streamInfo.url, {
+                    headers: { ...headers, Range: 'bytes=0-0' },
+                    dispatcher: streamInfo.dispatcher,
+                    signal
+                });
+                const totalFromRange = parseContentRangeTotal(probeRes.headers.get('content-range'));
+                try { await probeRes.body?.cancel(); } catch {}
+
+                if ((probeRes.status === 206 || probeRes.status === 200) && totalFromRange > 0n) {
+                    req = probeRes;
+                    streamInfo.url = probeRes.url;
+                    size = totalFromRange;
+                    contentType = probeRes.headers.get('content-type') || contentType;
+                    break;
+                }
+            }
+
             if (req.status === 403 && streamInfo.transplant) {
                 try {
                     await streamInfo.transplant(streamInfo.dispatcher);
@@ -93,11 +141,8 @@ async function handleChunkedStream(streamInfo, res) {
             } else break;
         }
 
-        const rawLength = req.headers.get('content-length');
-        const size = rawLength && /^\d+$/.test(rawLength) ? BigInt(rawLength) : 0n;
-
-        if (req.status !== 200 || size <= 0n) {
-            console.error(`[itunnel] upstream HEAD failed (${req.status}, size=${size}) for ${streamInfo.service}`);
+        if ((req.status !== 200 && req.status !== 206) || size <= 0n) {
+            console.error(`[itunnel] upstream HEAD/Range probe failed (${req.status}, size=${size}) for ${streamInfo.service}`);
             return cleanup(req.status >= 400 ? 502 : 500);
         }
 
@@ -117,10 +162,8 @@ async function handleChunkedStream(streamInfo, res) {
             }
         });
 
-        for (const headerName of ['content-type', 'content-length']) {
-            const headerValue = req.headers.get(headerName);
-            if (headerValue) res.setHeader(headerName, headerValue);
-        }
+        if (contentType) res.setHeader('content-type', contentType);
+        res.setHeader('content-length', size.toString());
 
         pipe(stream, res, () => cleanup(502));
     } catch (err) {
@@ -222,13 +265,25 @@ export async function probeInternalTunnel(streamInfo) {
             maxRedirections: 16
         });
 
-        if (response.statusCode !== 200)
-            throw "status is not 200 OK";
+        if (response.statusCode === 200) {
+            const size = +response.headers['content-length'];
+            if (!isNaN(size) && size > 0) {
+                return size;
+            }
+        }
 
-        const size = +response.headers['content-length'];
-        if (isNaN(size))
-            throw "content-length is not a number";
+        const rangeResponse = await request(streamInfo.url, {
+            method: 'GET',
+            headers: { ...headers, range: 'bytes=0-0' },
+            dispatcher: streamInfo.dispatcher,
+            signal,
+            maxRedirections: 16
+        });
+        await rangeResponse.body.dump().catch(() => {});
 
-        return size;
+        const total = Number(parseContentRangeTotal(rangeResponse.headers['content-range']));
+        if (total > 0) {
+            return total;
+        }
     } catch {}
 }

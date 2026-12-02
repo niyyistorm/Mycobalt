@@ -27,6 +27,7 @@
       "output": "dist"
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -42,9 +43,20 @@
       "allowToChangeInstallationDirectory": true,
       "differentialPackage": false,
       "useZip": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
       "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
     },
     "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icons/icon.ico"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icons/icon.png"
+      },
       {
         "from": "resources-api",
         "to": "api"

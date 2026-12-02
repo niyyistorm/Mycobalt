@@ -34,12 +34,12 @@ const getToken = async () => {
     const oauthResponse = await fetch(anonymOauth.toString(), {
         headers: {
             "user-agent": vkClientAgent,
-        }
-    }).then(r => {
+        },
+    }).then((r) => {
         if (r.status === 200) {
             return r.json();
         }
-    });
+    }).catch(() => {});
 
     if (!oauthResponse || !oauthResponse.response) return;
 
@@ -54,7 +54,7 @@ const getToken = async () => {
     if (!cachedToken.token) return;
 
     return cachedToken.token;
-}
+};
 
 const getVideo = async (ownerId, videoId, accessKey) => {
     const video = await fetch(videoApiUrl, {
@@ -68,32 +68,46 @@ const getVideo = async (ownerId, videoId, accessKey) => {
             device_id: cachedToken.device_id,
             lang: "en",
             v: clientVersion,
-            videos: `${ownerId}_${videoId}${accessKey ? `_${accessKey}` : ''}`
-        }).toString()
+            videos: `${ownerId}_${videoId}${accessKey ? `_${accessKey}` : ""}`,
+        }).toString(),
     })
-    .then(r => {
-        if (r.status === 200) {
-            return r.json();
-        }
-    });
+        .then((r) => {
+            if (r.status === 200) {
+                return r.json();
+            }
+        })
+        .catch(() => {});
 
     return video;
+};
+
+function resolveVkTitle(video, ownerId, videoId) {
+    if (typeof video?.title === "string" && video.title.trim()) {
+        return video.title.trim();
+    }
+    if (typeof video?.description === "string" && video.description.trim()) {
+        const firstLine = video.description.trim().split(/\r?\n/)[0]?.trim();
+        if (firstLine) {
+            return firstLine.slice(0, 120);
+        }
+    }
+    return `VK ${video?.type === "short_video" ? "Clip" : "Video"} ${ownerId}_${videoId}`;
 }
 
-export default async function ({ ownerId, videoId, accessKey, quality, subtitleLang }) {
+async function fetchVkVideoInfo({ ownerId, videoId, accessKey }) {
     const token = await getToken();
     if (!token) return { error: "fetch.fail" };
 
     const videoGet = await getVideo(ownerId, videoId, accessKey);
 
-    if (!videoGet || !videoGet.response || videoGet.response.items.length !== 1) {
+    if (!videoGet || !videoGet.response || videoGet.response.items?.length !== 1) {
         return { error: "fetch.empty" };
     }
 
     const video = videoGet.response.items[0];
 
     if (video.restriction) {
-        const title = video.restriction.title;
+        const title = String(video.restriction.title || "");
         if (title.endsWith("country") || title.endsWith("region.")) {
             return { error: "content.video.region" };
         }
@@ -111,28 +125,53 @@ export default async function ({ ownerId, videoId, accessKey, quality, subtitleL
         return { error: "content.too_long" };
     }
 
-    const userQuality = quality === "max" ? resolutions[0] : quality;
-    let pickedQuality;
-
-    for (const resolution of resolutions) {
-        if (video.files[`mp4_${resolution}`] && +resolution <= +userQuality) {
-            pickedQuality = resolution;
-            break
-        }
+    const availableResolutions = resolutions.filter((res) => Boolean(video.files[`mp4_${res}`]));
+    if (!availableResolutions.length) {
+        return { error: "fetch.fail" };
     }
 
-    const url = video.files[`mp4_${pickedQuality}`];
+    const title = resolveVkTitle(video, ownerId, videoId);
+    return { video, title, availableResolutions };
+}
 
+export async function extractVkFormats({ ownerId, videoId, accessKey, isAudioMuted }) {
+    const info = await fetchVkVideoInfo({ ownerId, videoId, accessKey });
+    if (info.error) return { error: info.error };
+
+    const qualities = info.availableResolutions.map((res) => ({
+        id: `${res}p`,
+        label: `${res}p`,
+        quality: res,
+        downloadMode: isAudioMuted ? "mute" : "auto",
+    }));
+
+    return {
+        service: "vk",
+        title: info.title,
+        duration: Number(info.video.duration) || undefined,
+        qualities,
+    };
+}
+
+export default async function ({ ownerId, videoId, accessKey, quality, subtitleLang }) {
+    const info = await fetchVkVideoInfo({ ownerId, videoId, accessKey });
+    if (info.error) return { error: info.error };
+
+    const { video, title, availableResolutions } = info;
+    const userQuality = quality === "max" ? resolutions[0] : quality;
+    let pickedQuality = availableResolutions.find((res) => +res <= +userQuality) || availableResolutions[0];
+
+    const url = video.files[`mp4_${pickedQuality}`];
     if (!url) return { error: "fetch.fail" };
 
     const fileMetadata = {
-        title: video.title.trim(),
-    }
+        title,
+    };
 
     let subtitles;
     if (subtitleLang && video.subtitles?.length) {
         const subtitle = video.subtitles.find(
-            s => s.title.endsWith(".vtt") && s.lang.startsWith(subtitleLang)
+            (s) => s.title?.endsWith(".vtt") && s.lang?.startsWith(subtitleLang)
         );
         if (subtitle) {
             subtitles = subtitle.url;
@@ -146,11 +185,11 @@ export default async function ({ ownerId, videoId, accessKey, quality, subtitleL
         fileMetadata,
         filenameAttributes: {
             service: "vk",
-            id: `${ownerId}_${videoId}${accessKey ? `_${accessKey}` : ''}`,
+            id: `${ownerId}_${videoId}${accessKey ? `_${accessKey}` : ""}`,
             title: fileMetadata.title,
             resolution: `${pickedQuality}p`,
             qualityLabel: `${pickedQuality}p`,
-            extension: "mp4"
-        }
-    }
+            extension: "mp4",
+        },
+    };
 }

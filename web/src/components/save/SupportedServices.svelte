@@ -7,6 +7,18 @@
     import IconPlus from "@tabler/icons-svelte/IconPlus.svelte";
     import PopoverContainer from "$components/misc/PopoverContainer.svelte";
 
+    const INACTIVE_SERVICES = new Set([
+        "bluesky",
+        "newgrounds",
+        "ok",
+        "ok.ru",
+        "pinterest",
+        "snapchat",
+    ]);
+
+    const isServiceInactive = (service: string) =>
+        INACTIVE_SERVICES.has(service.trim().toLowerCase());
+
     let services: string[] = [];
 
     $: expanded = false;
@@ -55,7 +67,20 @@
         >
             {#if loaded}
                 {#each services as service}
-                    <div class="service-item">{service}</div>
+                    {@const inactive = isServiceInactive(service)}
+                    <div
+                        class="service-item"
+                        class:inactive
+                        aria-disabled={inactive ? "true" : undefined}
+                        title={inactive ? $t("save.services.coming_soon") : undefined}
+                    >
+                        <span class="service-label">{service}</span>
+                        {#if inactive}
+                            <span class="service-tooltip" role="tooltip">
+                                {$t("save.services.coming_soon")}
+                            </span>
+                        {/if}
+                    </div>
                 {/each}
             {:else}
                 {#each { length: 17 } as _}
@@ -165,12 +190,54 @@
     }
 
     .service-item {
+        position: relative;
         display: flex;
+        align-items: center;
         padding: 4px 8px;
         border-radius: calc(var(--border-radius) / 2);
         background: var(--button-elevated);
         font-size: 12.5px;
         font-weight: 500;
+    }
+
+    .service-item.inactive {
+        background: var(--button-hover-transparent);
+        cursor: not-allowed;
+        user-select: none;
+    }
+
+    .service-item.inactive .service-label {
+        opacity: 0.42;
+    }
+
+    .service-tooltip {
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 6px);
+        transform: translateX(-50%) translateY(3px);
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: var(--secondary);
+        color: var(--primary);
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        visibility: hidden;
+        z-index: 20;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        transition:
+            opacity 0.14s ease,
+            transform 0.14s ease,
+            visibility 0.14s ease;
+    }
+
+    .service-item.inactive:hover .service-tooltip,
+    .service-item.inactive:focus-visible .service-tooltip {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(-50%) translateY(0);
     }
 
     #services-disclaimer {

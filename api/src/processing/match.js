@@ -106,7 +106,11 @@ export default async function({ host, patternMatch, params, authType }) {
                 break;
 
             case "bilibili":
-                r = await bilibili(patternMatch);
+                r = await bilibili({
+                    ...patternMatch,
+                    quality: params.videoQuality,
+                    h265: params.allowH265,
+                });
                 break;
 
             case "youtube":
@@ -140,6 +144,7 @@ export default async function({ host, patternMatch, params, authType }) {
             case "reddit":
                 r = await reddit({
                     ...patternMatch,
+                    quality: params.videoQuality,
                     dispatcher,
                 });
                 break;

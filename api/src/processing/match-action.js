@@ -172,6 +172,11 @@ export default function({
                     break;
 
                 case "vk":
+                    params = {
+                        type: (r.subtitles || (!disableMetadata && r.fileMetadata)) ? "remux" : "proxy"
+                    };
+                    break;
+
                 case "tiktok":
                     params = {
                         type: r.subtitles ? "remux" : "proxy"

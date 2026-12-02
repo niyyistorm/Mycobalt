@@ -2,7 +2,12 @@ const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const { spawn, execFileSync } = require('child_process');
 const express = require('express');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.custom.cobalt');
+}
 
 let apiProcess = null;
 let uiServer = null;
@@ -51,9 +56,31 @@ function writeLog(line) {
   }
 }
 
+function getAppIconPath() {
+  const candidates = app.isPackaged
+    ? [
+        path.join(process.resourcesPath, 'icons', 'icon.ico'),
+        path.join(process.resourcesPath, 'icons', 'icon.png'),
+      ]
+    : [
+        path.join(__dirname, 'build', 'icon.ico'),
+        path.join(__dirname, 'build', 'icon.png'),
+      ];
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
 function recordErrorLine(text) {
   const trimmed = String(text || '').trim();
   if (!trimmed) return;
+  if (/EnvHttpProxyAgent is experimental|--trace-warnings/i.test(trimmed)) {
+    return;
+  }
   recentApiErrors.push(trimmed);
   if (recentApiErrors.length > 20) recentApiErrors.shift();
 }
@@ -155,17 +182,45 @@ function triggerInAppDownload(url, filename) {
   mainWindow.webContents.downloadURL(url);
 }
 
-async function isApiHealthy() {
-  try {
-    const res = await fetch(`http://127.0.0.1:${API_PORT}/`, {
-      signal: AbortSignal.timeout(1500),
+function isApiHealthy() {
+  return new Promise((resolve) => {
+    const req = http.get(
+      {
+        hostname: '127.0.0.1',
+        port: API_PORT,
+        path: '/',
+        timeout: 1500,
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          resolve(false);
+          return;
+        }
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          body += chunk;
+        });
+        res.on('end', () => {
+          try {
+            const data = JSON.parse(body);
+            resolve(Boolean(data && data.cobalt));
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
     });
-    if (!res.ok) return false;
-    const data = await res.json().catch(() => null);
-    return Boolean(data && data.cobalt);
-  } catch {
-    return false;
-  }
+    req.on('error', () => {
+      resolve(false);
+    });
+  });
 }
 
 function startCobaltApi() {
@@ -194,19 +249,25 @@ function startCobaltApi() {
     return;
   }
 
-  writeLog(`Starting Cobalt API: "${nodeBin}" "${apiEntry}" (cwd: "${apiDir}")`);
+  const childEnv = {
+    ...process.env,
+    API_URL: `http://127.0.0.1:${API_PORT}`,
+    API_PORT: String(API_PORT),
+    API_LISTEN_ADDRESS: '127.0.0.1',
+    CORS_WILDCARD: '1',
+    RATELIMIT_MAX: '200',
+    TUNNEL_RATELIMIT_MAX: '400',
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+  };
+  delete childEnv.ELECTRON_RUN_AS_NODE;
+  delete childEnv.NODE_OPTIONS;
+
+  writeLog(`Starting Cobalt API: "${nodeBin}" "${apiEntry}" (cwd: "${apiDir}", packaged: ${app.isPackaged})`);
 
   apiProcess = spawn(nodeBin, [apiEntry], {
     cwd: apiDir,
-    env: {
-      ...process.env,
-      API_URL: `http://127.0.0.1:${API_PORT}`,
-      API_PORT: String(API_PORT),
-      API_LISTEN_ADDRESS: '127.0.0.1',
-      CORS_WILDCARD: '1',
-      RATELIMIT_MAX: '200',
-      TUNNEL_RATELIMIT_MAX: '400',
-    },
+    env: childEnv,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -287,17 +348,24 @@ function startWebServer() {
   });
 }
 
-async function waitForApi(retries = 40) {
-  for (let i = 0; i < retries; i++) {
+async function waitForApi(timeoutMs = 45_000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
     if (await isApiHealthy()) {
+      writeLog(`Cobalt API healthy after ${Date.now() - startedAt}ms`);
       return true;
     }
     if (apiExitInfo.exited) {
+      writeLog(`Cobalt API exited early after ${Date.now() - startedAt}ms (code=${apiExitInfo.code}, signal=${apiExitInfo.signal})`);
       return false;
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  return await isApiHealthy();
+  const finalOk = await isApiHealthy();
+  if (!finalOk) {
+    writeLog(`Cobalt API health check timed out after ${Date.now() - startedAt}ms`);
+  }
+  return finalOk;
 }
 
 function setupDownloadHandling(win) {
@@ -378,7 +446,14 @@ async function createWindow() {
     return;
   }
 
-  const apiReady = alreadyRunning || (await waitForApi());
+  let apiReady = alreadyRunning || (await waitForApi(45_000));
+  if (!apiReady && apiExitInfo.exited) {
+    writeLog('Retrying Cobalt API startup once after transient early exit...');
+    stopCobaltApi();
+    await new Promise((r) => setTimeout(r, 1000));
+    startCobaltApi();
+    apiReady = await waitForApi(30_000);
+  }
   if (!apiReady) {
     stopCobaltApi();
     if (uiServer) {
@@ -395,16 +470,21 @@ async function createWindow() {
     return;
   }
 
+  const iconPath = getAppIconPath();
   mainWindow = new BrowserWindow({
     width: 1150,
     height: 780,
     autoHideMenuBar: true,
+    ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
+  if (iconPath && typeof mainWindow.setIcon === 'function') {
+    try { mainWindow.setIcon(iconPath); } catch {}
+  }
 
   setupDownloadHandling(mainWindow);
   mainWindow.loadURL(`http://127.0.0.1:${UI_PORT}`);
