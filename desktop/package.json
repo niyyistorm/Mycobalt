@@ -10,33 +10,54 @@
     "build:win": "electron-builder --win"
   },
   "build": {
-  "appId": "com.custom.cobalt",
-  "productName": "MyCobalt",
-  "afterPack": "./scripts/after-pack.cjs",
-  "directories": {
-    "output": "dist"
-  },
-  "win": {
-    "target": "nsis"
-  },
-  "nsis": {
-    "oneClick": false,
-    "allowToChangeInstallationDirectory": true
-  },
-  "extraResources": [
-    {
-      "from": "resources-api",
-      "to": "api"
+    "appId": "com.custom.cobalt",
+    "productName": "MyCobalt",
+    "compression": "normal",
+    "afterPack": "./scripts/after-pack.cjs",
+    "files": [
+      "**/*",
+      "!resources-api{,/**/*}",
+      "!resources-node{,/**/*}",
+      "!scripts{,/**/*}",
+      "!dist{,/**/*}",
+      "!.tmp-api-deploy{,/**/*}",
+      "!**/*.map"
+    ],
+    "directories": {
+      "output": "dist"
     },
-    {
-      "from": "resources-node",
-      "to": "node"
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
-    {
-      "from": "../web/build",
-      "to": "web/build"
-    }
-  ]
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "differentialPackage": false,
+      "useZip": true,
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "extraResources": [
+      {
+        "from": "resources-api",
+        "to": "api"
+      },
+      {
+        "from": "resources-node",
+        "to": "node"
+      },
+      {
+        "from": "../web/build",
+        "to": "web/build"
+      }
+    ]
   },
   "keywords": [],
   "type": "commonjs",
