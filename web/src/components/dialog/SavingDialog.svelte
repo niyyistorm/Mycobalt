@@ -32,6 +32,7 @@
 
     export let url: string = "";
     export let file: File | undefined = undefined;
+    export let filename: string | undefined = undefined;
     export let urlType: CobaltFileUrlType | undefined = undefined;
 
     let close: () => void;
@@ -69,7 +70,7 @@
                             if (file) {
                                 return openFile(file);
                             } else if (url) {
-                                return openURL(url, true);
+                                return openURL(url, true, filename);
                             }
                         }}
                     >

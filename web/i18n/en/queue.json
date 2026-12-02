@@ -12,5 +12,23 @@
 
     "state.running.remux": "remuxing",
     "state.running.fetch": "downloading",
-    "state.running.encode": "transcoding"
+    "state.running.encode": "transcoding",
+
+    "saved.picking": "Selecting download folder ({{quality}})...",
+    "saved.preparing": "Fetching stream for {{quality}}...",
+    "saved.downloading": "Downloading {{quality}}:",
+    "saved.done": "Saved ({{quality}}): {{value}}",
+    "saved.done_default": "done",
+    "saved.download_failed": "Failed to download video",
+    "saved.remove_aria": "Remove video from list",
+    "saved.remove_title": "Remove",
+    "saved.files_button": "Show downloaded file locations ({{count}})",
+    "saved.files_header": "Downloaded files",
+    "saved.files_open_hint": "Show in File Explorer",
+    "saved.files_empty": "No downloaded files found on disk",
+    "saved.delete_confirm.title": "Delete downloaded files?",
+    "saved.delete_confirm.body": "Removing this video from the queue will also permanently delete its downloaded file(s) from your computer.",
+    "saved.delete_confirm.files": "Files ({{count}}): {{value}}",
+    "saved.delete_failed.title": "Could not delete all files",
+    "saved.delete_failed.body": "Some downloaded files could not be deleted from disk and were kept in the queue."
 }

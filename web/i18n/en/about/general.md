@@ -57,10 +57,10 @@ cobalt is used by countless artists, educators, and content creators to do what 
 we're always on the line with our community and work together to make cobalt even more useful.
 feel free to [join the conversation](/about/community)!
 
-we believe that the future of the internet is open, which is why cobalt is
-[source first](https://sourcefirst.com/) and [easily self-hostable]({docs.instanceHosting}).
+we believe that the future of the internet is open, which is why upstream cobalt is
+[source first](https://sourcefirst.com/) and [self-hostable]({docs.instanceHosting}).
 
-if your friend hosts a processing instance, just ask them for a domain and [add it in instance settings](/settings/instances#community).
+this MyCobalt Desktop build runs a dedicated local backend server at `127.0.0.1:9000` inside Electron, so no remote processing server configuration is needed.
 
 you can check the source code and contribute [on github]({contacts.github}) at any time.
 we welcome all contributions and suggestions!

@@ -30,6 +30,11 @@ export default async function (streamInfo, res) {
 
         res.status(statusCode);
 
+        if (statusCode >= 400) {
+            await stream.dump().catch(() => {});
+            return shutdown();
+        }
+
         for (const headerName of ['accept-ranges', 'content-type', 'content-length']) {
             if (headers[headerName]) {
                 res.setHeader(headerName, headers[headerName]);
@@ -37,7 +42,8 @@ export default async function (streamInfo, res) {
         }
 
         pipe(stream, res, shutdown);
-    } catch {
+    } catch (err) {
+        console.error('[proxy] stream failed:', err?.message || err);
         shutdown();
     }
 }

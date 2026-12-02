@@ -1,4 +1,19 @@
 {
     "button.next": "go to older changelog ({{ value }})",
-    "button.previous": "go to newer changelog ({{ value }})"
+    "button.previous": "go to newer changelog ({{ value }})",
+
+    "fork.heading": "MyCobalt Desktop",
+    "fork.desktop_label": "desktop fork build",
+    "fork.upstream_label": "upstream cobalt core",
+    "fork.commit_label": "base commit",
+    "fork.status_label": "update checks",
+    "fork.status_value": "self-contained offline build (automatic web polling disabled)",
+    "fork.repo_link": "view upstream imputnet/cobalt",
+    "fork.changes_title": "What's custom in this desktop build",
+    "fork.change_backend": "Managed local backend lifecycle (127.0.0.1:9000) & static UI server (127.0.0.1:9001) without external terminals.",
+    "fork.change_formats": "Per-video multi-resolution inspection (YouTube, Vimeo, TikTok) with save-to-folder selection and optional default folder.",
+    "fork.change_tiktok": "Resilient TikTok extraction using short-TTL result/cookie caching, redirect Location parsing, and WAF fallback.",
+    "fork.change_history": "Persistent processing queue download history, Explorer file reveal popover, and safe disk deletion confirmation.",
+    "fork.change_ui": "Cleaned desktop-focused Settings, Fork project page, and consistent English localization.",
+    "fork.upstream_history_heading": "Upstream cobalt changelog archive (legacy web releases)"
 }

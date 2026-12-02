@@ -3,7 +3,7 @@
     import settings from "$lib/state/settings";
     import { t } from "$lib/i18n/translations";
 
-    import { videoQualityOptions, youtubeVideoContainerOptions } from "$lib/types/settings";
+    import { youtubeVideoContainerOptions } from "$lib/types/settings";
     import { youtubeVideoCodecOptions } from "$lib/types/settings";
 
     import SettingsCategory from "$components/settings/SettingsCategory.svelte";
@@ -17,23 +17,6 @@
         vp9: "vp9 + opus",
     }
 </script>
-
-<SettingsCategory
-    sectionId="quality"
-    title={$t("settings.video.quality")}
->
-    <Switcher big={true} description={$t("settings.video.quality.description")}>
-        {#each videoQualityOptions as value}
-            <SettingsButton
-                settingContext="save"
-                settingId="videoQuality"
-                settingValue={value}
-            >
-                {$t(`settings.video.quality.${value}`)}
-            </SettingsButton>
-        {/each}
-    </Switcher>
-</SettingsCategory>
 
 <SettingsCategory
     sectionId="youtube-codec"

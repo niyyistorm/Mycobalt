@@ -9,7 +9,7 @@ const min = (a, b) => a < b ? a : b;
 const serviceNeedsChunks = new Set(["youtube", "vk"]);
 
 async function* readChunks(streamInfo, size) {
-    let read = 0n, chunksSinceTransplant = 0;
+    let read = 0n, consecutiveTransplants = 0;
     while (read < size) {
         if (streamInfo.controller.signal.aborted) {
             throw new Error("controller aborted");
@@ -25,34 +25,53 @@ async function* readChunks(streamInfo, size) {
             maxRedirections: 4
         });
 
-        if (chunk.statusCode === 403 && chunksSinceTransplant >= 3 && streamInfo.transplant) {
-            chunksSinceTransplant = 0;
+        if (chunk.statusCode === 403 && consecutiveTransplants < 2 && streamInfo.transplant) {
+            consecutiveTransplants++;
+            await chunk.body.dump().catch(() => {});
             try {
                 await streamInfo.transplant(streamInfo.dispatcher);
                 continue;
             } catch {}
         }
 
-        chunksSinceTransplant++;
+        if (chunk.statusCode < 200 || chunk.statusCode >= 300) {
+            await chunk.body.dump().catch(() => {});
+            throw new Error(`upstream chunk failed with status ${chunk.statusCode}`);
+        }
+
+        consecutiveTransplants = 0;
 
         const expected = min(CHUNK_SIZE, size - read);
-        const received = BigInt(chunk.headers['content-length']);
+        const rawLength = chunk.headers['content-length'];
+        const headerSize = rawLength && /^\d+$/.test(String(rawLength)) ? BigInt(rawLength) : null;
 
-        if (received < expected / 2n) {
+        if (headerSize !== null && headerSize < expected / 2n) {
             closeRequest(streamInfo.controller);
         }
 
+        let chunkBytes = 0n;
         for await (const data of chunk.body) {
+            chunkBytes += BigInt(data.length);
             yield data;
         }
 
-        read += received;
+        if (chunkBytes === 0n) {
+            throw new Error("upstream chunk returned 0 bytes");
+        }
+
+        read += chunkBytes;
     }
 }
 
 async function handleChunkedStream(streamInfo, res) {
     const { signal } = streamInfo.controller;
-    const cleanup = () => (res.end(), closeRequest(streamInfo.controller));
+    const cleanup = (statusCode = 502) => {
+        if (!res.headersSent) {
+            res.status(statusCode);
+        }
+        res.end();
+        closeRequest(streamInfo.controller);
+    };
 
     try {
         let req, attempts = 3;
@@ -74,10 +93,12 @@ async function handleChunkedStream(streamInfo, res) {
             } else break;
         }
 
-        const size = BigInt(req.headers.get('content-length'));
+        const rawLength = req.headers.get('content-length');
+        const size = rawLength && /^\d+$/.test(rawLength) ? BigInt(rawLength) : 0n;
 
-        if (req.status !== 200 || !size) {
-            return cleanup();
+        if (req.status !== 200 || size <= 0n) {
+            console.error(`[itunnel] upstream HEAD failed (${req.status}, size=${size}) for ${streamInfo.service}`);
+            return cleanup(req.status >= 400 ? 502 : 500);
         }
 
         const generator = readChunks(streamInfo, size);
@@ -90,28 +111,45 @@ async function handleChunkedStream(streamInfo, res) {
         signal.addEventListener('abort', abortGenerator);
 
         const stream = Readable.from(generator);
+        stream.on('error', (err) => {
+            if (!signal.aborted && err?.name !== 'AbortError') {
+                console.error(`[itunnel] chunk stream error for ${streamInfo.service}:`, err?.message || err);
+            }
+        });
 
         for (const headerName of ['content-type', 'content-length']) {
             const headerValue = req.headers.get(headerName);
             if (headerValue) res.setHeader(headerName, headerValue);
         }
 
-        pipe(stream, res, cleanup);
-    } catch {
-        cleanup();
+        pipe(stream, res, () => cleanup(502));
+    } catch (err) {
+        if (!signal.aborted && err?.name !== 'AbortError') {
+            console.error(`[itunnel] chunked handler failed for ${streamInfo.service}:`, err?.message || err);
+        }
+        cleanup(502);
     }
 }
 
 async function handleGenericStream(streamInfo, res) {
     const { signal } = streamInfo.controller;
-    const cleanup = () => res.end();
+    const cleanup = (statusCode = 502) => {
+        if (!res.headersSent) {
+            res.status(statusCode);
+        }
+        res.end();
+    };
 
     try {
+        const mergedHeaders = {
+            ...getHeaders(streamInfo.service),
+            ...Object.fromEntries(streamInfo.headers || []),
+            host: undefined,
+            connection: undefined,
+        };
+
         const fileResponse = await request(streamInfo.url, {
-            headers: {
-                ...Object.fromEntries(streamInfo.headers),
-                host: undefined
-            },
+            headers: mergedHeaders,
             dispatcher: streamInfo.dispatcher,
             signal,
             maxRedirections: 16
@@ -129,17 +167,20 @@ async function handleGenericStream(streamInfo, res) {
         }
 
         if (fileResponse.statusCode < 200 || fileResponse.statusCode > 299) {
-            return cleanup();
+            console.error(`[itunnel] upstream generic status ${fileResponse.statusCode} for ${streamInfo.service}`);
+            await fileResponse.body.dump().catch(() => {});
+            return cleanup(fileResponse.statusCode);
         }
 
         if (isHls) {
             await handleHlsPlaylist(streamInfo, fileResponse, res);
         } else {
-            pipe(fileResponse.body, res, cleanup);
+            pipe(fileResponse.body, res, () => cleanup(502));
         }
-    } catch {
+    } catch (err) {
+        console.error(`[itunnel] generic handler failed for ${streamInfo.service}:`, err?.message || err);
         closeRequest(streamInfo.controller);
-        cleanup();
+        cleanup(502);
     }
 }
 

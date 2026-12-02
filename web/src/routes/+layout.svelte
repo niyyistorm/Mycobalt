@@ -20,6 +20,7 @@
     import { t } from "$lib/i18n/translations";
 
     import { device, app } from "$lib/device";
+    import { getDesktopBridge } from "$lib/download";
     import { getServerInfo } from "$lib/api/server-info";
     import currentTheme, { statusBarColors } from "$lib/state/theme";
     import { turnstileCreated, turnstileEnabled } from "$lib/state/turnstile";
@@ -113,7 +114,7 @@
         {/if}
         <DialogHolder />
         <Sidebar />
-        {#if $updated}
+        {#if $updated && !getDesktopBridge()?.isDesktop}
             <UpdateNotification />
         {/if}
         <ProcessingQueue />

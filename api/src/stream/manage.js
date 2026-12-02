@@ -228,7 +228,8 @@ const transplantTunnel = async function (dispatcher) {
         const handler = await import(`../processing/services/${this.service}.js`);
         const response = await handler.default({
             ...this.originalRequest,
-            dispatcher
+            dispatcher,
+            bypassCache: true,
         });
 
         if (!response.urls) {

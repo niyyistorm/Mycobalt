@@ -2,11 +2,14 @@ import { readable } from "svelte/store";
 import type { Optional } from "./types/generic";
 import { browser } from "$app/environment";
 
-type VersionResponse = {
+export type VersionResponse = {
     commit: string;
     branch: string;
     remote: string;
     version: string;
+    upstreamVersion?: string;
+    desktopVersion?: string;
+    upstreamRepo?: string;
 }
 
 export const version = readable<Optional<VersionResponse>>(

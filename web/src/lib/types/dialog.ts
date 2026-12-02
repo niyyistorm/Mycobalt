@@ -45,6 +45,7 @@ type SavingDialog = Dialog & {
     bodyText?: string,
     url?: string,
     file?: File,
+    filename?: string,
     urlType?: CobaltFileUrlType,
 };
 

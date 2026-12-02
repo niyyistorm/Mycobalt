@@ -99,6 +99,15 @@
     "saving.copy": "copy",
     "saving.description": "preferred way of saving the file or link from cobalt. if preferred method is unavailable or something goes wrong, cobalt will ask you what to do next.",
 
+    "saving.folder": "download folder",
+    "saving.folder.current": "default folder",
+    "saving.folder.not_set": "Not set (always ask when downloading)",
+    "saving.folder.choose": "choose folder",
+    "saving.folder.clear": "clear",
+    "saving.folder.always_ask.title": "always ask where to save",
+    "saving.folder.always_ask.description": "show a folder picker dialog before each download. turn this off after choosing a default folder to save directly without prompting.",
+    "saving.folder.desktop_only": "download folder preferences are managed by the MyCobalt Desktop app.",
+
     "accessibility.visual": "visual",
     "accessibility.haptics": "haptics",
     "accessibility.behavior": "behavior",
@@ -125,7 +134,7 @@
 
     "privacy.tunnel": "tunneling",
     "privacy.tunnel.title": "always tunnel files",
-    "privacy.tunnel.description": "cobalt will hide your ip address, browser info, and bypass local network restrictions. when enabled, files will also have readable filenames that otherwise would be gibberish.",
+    "privacy.tunnel.description": "route all downloads through the local cobalt tunnel instead of direct CDN redirects. applies your configured filename style and required service headers when saving media.",
 
     "advanced.debug": "debug",
     "advanced.debug.title": "enable features for nerds",

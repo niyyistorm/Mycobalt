@@ -91,9 +91,6 @@ const config = {
         env: {
             publicPrefix: 'WEB_'
         },
-        version: {
-            pollInterval: 60000
-        },
         paths: {
             relative: false
         },

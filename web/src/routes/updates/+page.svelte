@@ -1,7 +1,11 @@
 <script lang="ts">
+    import { onMount } from "svelte";
     import { page } from "$app/stores";
     import { browser } from "$app/environment";
 
+    import { version } from "$lib/version";
+    import cachedInfo from "$lib/state/server-info";
+    import { getDesktopBridge } from "$lib/download";
     import { t } from "$lib/i18n/translations";
     import { getAllChangelogs } from "$lib/changelogs";
     import type { Optional } from "$lib/types/generic";
@@ -11,9 +15,25 @@
 
     import IconArrowLeft from "@tabler/icons-svelte/IconArrowLeft.svelte";
     import IconArrowRight from "@tabler/icons-svelte/IconArrowRight.svelte";
+    import IconGitFork from "@tabler/icons-svelte/IconGitFork.svelte";
+    import IconExternalLink from "@tabler/icons-svelte/IconExternalLink.svelte";
 
     const changelogs = getAllChangelogs();
     const versions = Object.keys(changelogs);
+
+    let desktopAppVersion = "";
+
+    onMount(async () => {
+        const info = await getDesktopBridge()?.getAppInfo?.().catch(() => null);
+        if (info?.appVersion) {
+            desktopAppVersion = info.appVersion;
+        }
+    });
+
+    $: resolvedDesktopVersion = desktopAppVersion || $version?.desktopVersion || "1.0.0";
+    $: resolvedUpstreamVersion =
+        $cachedInfo?.info?.cobalt?.version || $version?.upstreamVersion || "11.7.1";
+    $: resolvedCommit = $version?.commit ? $version.commit.slice(0, 8) : "a636575b";
 
     let changelog: Optional<{
         version: string;
@@ -104,6 +124,59 @@
             {/if}
         </div>
         <div class="changelog-wrapper" bind:this={wrapper}>
+            <section id="desktop-fork-updates" aria-label={$t("updates.fork.heading")}>
+                <div class="fork-updates-header">
+                    <div class="fork-updates-title-row">
+                        <IconGitFork />
+                        <h1 class="fork-updates-title">{$t("updates.fork.heading")}</h1>
+                    </div>
+                    <a
+                        class="fork-upstream-link"
+                        href="https://github.com/imputnet/cobalt"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <span>{$t("updates.fork.repo_link")}</span>
+                        <IconExternalLink />
+                    </a>
+                </div>
+
+                <div class="fork-version-grid">
+                    <div class="fork-version-card">
+                        <div class="fork-version-label">{$t("updates.fork.desktop_label")}</div>
+                        <div class="fork-version-value">v{resolvedDesktopVersion}</div>
+                    </div>
+                    <div class="fork-version-card">
+                        <div class="fork-version-label">{$t("updates.fork.upstream_label")}</div>
+                        <div class="fork-version-value">v{resolvedUpstreamVersion}</div>
+                    </div>
+                    <div class="fork-version-card">
+                        <div class="fork-version-label">{$t("updates.fork.commit_label")}</div>
+                        <div class="fork-version-value mono">{resolvedCommit}</div>
+                    </div>
+                </div>
+
+                <div class="fork-update-status subtext">
+                    <strong>{$t("updates.fork.status_label")}:</strong>
+                    <span>{$t("updates.fork.status_value")}</span>
+                </div>
+
+                <div class="fork-changes-box">
+                    <h2 class="fork-changes-title">{$t("updates.fork.changes_title")}</h2>
+                    <ul class="fork-changes-list">
+                        <li>{$t("updates.fork.change_backend")}</li>
+                        <li>{$t("updates.fork.change_formats")}</li>
+                        <li>{$t("updates.fork.change_tiktok")}</li>
+                        <li>{$t("updates.fork.change_history")}</li>
+                        <li>{$t("updates.fork.change_ui")}</li>
+                    </ul>
+                </div>
+            </section>
+
+            <div class="upstream-archive-divider subtext">
+                {$t("updates.fork.upstream_history_heading")}
+            </div>
+
             {#await changelog.page}
                 {#key changelog.version}
                     <ChangelogEntry
@@ -220,6 +293,149 @@
     @media screen and (max-width: 535px) {
         .changelog-wrapper {
             padding-top: var(--padding);
+        }
+    }
+
+    #desktop-fork-updates {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 16px;
+        background: var(--button);
+        box-shadow: var(--button-box-shadow);
+        margin-bottom: 18px;
+    }
+
+    .fork-updates-header {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .fork-updates-title-row {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        color: var(--secondary);
+    }
+
+    .fork-updates-title-row :global(svg) {
+        width: 22px;
+        height: 22px;
+        stroke-width: 1.8px;
+    }
+
+    .fork-updates-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .fork-upstream-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: var(--button-elevated);
+        color: var(--secondary);
+        text-decoration: none;
+        font-size: 12.5px;
+        font-weight: 500;
+    }
+
+    .fork-upstream-link:hover {
+        background: var(--button-elevated-hover);
+    }
+
+    .fork-upstream-link :global(svg) {
+        width: 14px;
+        height: 14px;
+    }
+
+    .fork-version-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .fork-version-card {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 10px 12px;
+        border-radius: 11px;
+        background: var(--button-elevated);
+    }
+
+    .fork-version-label {
+        font-size: 11px;
+        color: var(--gray);
+        text-transform: lowercase;
+    }
+
+    .fork-version-value {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--secondary);
+    }
+
+    .fork-version-value.mono {
+        font-family: "IBM Plex Mono", monospace;
+    }
+
+    .fork-update-status {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 5px;
+        padding: 0;
+        font-size: 12.5px;
+    }
+
+    .fork-changes-box {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 2px;
+    }
+
+    .fork-changes-title {
+        margin: 0;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--secondary);
+    }
+
+    .fork-changes-list {
+        margin: 0;
+        padding-left: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: var(--gray);
+    }
+
+    .upstream-archive-divider {
+        padding: 0 2px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid var(--button-stroke);
+        margin-bottom: 14px;
+    }
+
+    @media screen and (max-width: 640px) {
+        .fork-version-grid {
+            grid-template-columns: 1fr;
         }
     }
 </style>

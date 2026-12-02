@@ -1,15 +1,14 @@
 <script lang="ts">
     import "@fontsource/redaction-10/400.css";
 
-    import { donate } from "$lib/env";
     import { t } from "$lib/i18n/translations";
 
     import DonateBanner from "$components/donate/DonateBanner.svelte";
-    import DonateAltItem from "$components/donate/DonateAltItem.svelte";
-    import DonateShareCard from "$components/donate/DonateShareCard.svelte";
-    import DonateOptionsCard from "$components/donate/DonateOptionsCard.svelte";
+    import DonateCardContainer from "$components/donate/DonateCardContainer.svelte";
 
-    import IconDiamond from "@tabler/icons-svelte/IconDiamond.svelte";
+    import IconBrandGithub from "@tabler/icons-svelte/IconBrandGithub.svelte";
+    import IconCode from "@tabler/icons-svelte/IconCode.svelte";
+    import IconExternalLink from "@tabler/icons-svelte/IconExternalLink.svelte";
 </script>
 
 <svelte:head>
@@ -27,29 +26,52 @@
         <DonateBanner />
 
         <section id="support-options">
-            <DonateOptionsCard />
-            <DonateShareCard />
+            <DonateCardContainer id="upstream-card" classes="fork-card">
+                <div class="fork-card-header">
+                    <div class="donate-card-title">
+                        <IconBrandGithub />
+                        <span>{$t("donate.card.upstream.title")}</span>
+                    </div>
+                    <div class="donate-card-subtitle">
+                        {$t("donate.card.upstream.subtitle")}
+                    </div>
+                </div>
+                <p class="fork-card-desc">
+                    {$t("donate.card.upstream.desc")}
+                </p>
+                <a
+                    class="upstream-repo-link"
+                    href="https://github.com/imputnet/cobalt"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <span>{$t("donate.card.upstream.button")}</span>
+                    <IconExternalLink />
+                </a>
+            </DonateCardContainer>
+
+            <DonateCardContainer id="desktop-card" classes="fork-card">
+                <div class="fork-card-header">
+                    <div class="donate-card-title">
+                        <IconCode />
+                        <span>{$t("donate.card.desktop.title")}</span>
+                    </div>
+                    <div class="donate-card-subtitle">
+                        {$t("donate.card.desktop.subtitle")}
+                    </div>
+                </div>
+                <ul class="fork-feature-list">
+                    <li>{$t("donate.card.desktop.item_backend")}</li>
+                    <li>{$t("donate.card.desktop.item_formats")}</li>
+                    <li>{$t("donate.card.desktop.item_history")}</li>
+                </ul>
+            </DonateCardContainer>
         </section>
 
         <section id="motivation" class="long-text">
-            <p>{$t("donate.body.motivation")}</p>
-            <p>{$t("donate.body.no_bullshit")}</p>
-            <p>{$t("donate.body.keep_going")}</p>
-        </section>
-
-        <section id="crypto">
-            <div id="crypto-section-header">
-                <IconDiamond />
-                <h3 id="crypto-title">{$t("donate.alternative.title")}</h3>
-            </div>
-            <div id="wallet-grid">
-                {#each Object.entries(donate.crypto) as [name, address]}
-                    <DonateAltItem type="copy" {name} {address} />
-                {/each}
-                {#each Object.entries(donate.other) as [name, address]}
-                    <DonateAltItem type="open" {name} {address} />
-                {/each}
-            </div>
+            <p>{$t("donate.body.overview")}</p>
+            <p>{$t("donate.body.purpose")}</p>
+            <p>{$t("donate.body.credits")}</p>
         </section>
     </main>
 </div>
@@ -92,32 +114,70 @@
         width: 100%;
     }
 
-    #motivation,
-    #crypto {
-        padding: 0 12px;
+    :global(.fork-card) {
+        padding: var(--donate-card-main-padding);
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 170px;
     }
 
-    #crypto {
-        margin-bottom: 12px;
-    }
-
-    #crypto-section-header {
+    .fork-card-header {
         display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 14px;
+        flex-direction: column;
+        gap: 2px;
     }
 
-    #crypto-section-header :global(svg) {
-        width: 22px;
-        height: 22px;
+    .fork-card-header :global(svg) {
+        width: 19px;
+        height: 19px;
         stroke-width: 1.8px;
     }
 
-    #wallet-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
+    .fork-card-desc {
+        margin: 0;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: rgba(255, 255, 255, 0.85);
+    }
+
+    .upstream-repo-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border-radius: var(--donate-card-padding);
+        background: rgba(255, 255, 255, 0.08);
+        padding: 11px 14px;
+        color: var(--white);
+        text-decoration: none;
+        font-size: 13.5px;
+        font-weight: 500;
+        transition: background 0.15s ease;
+    }
+
+    .upstream-repo-link:hover {
+        background: rgba(255, 255, 255, 0.15);
+    }
+
+    .upstream-repo-link :global(svg) {
+        width: 16px;
+        height: 16px;
+        opacity: 0.8;
+    }
+
+    .fork-feature-list {
+        margin: 0;
+        padding-left: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+        line-height: 1.45;
+        color: rgba(255, 255, 255, 0.85);
+    }
+
+    #motivation {
+        padding: 0 12px 12px;
     }
 
     #motivation p:first-child {
@@ -129,13 +189,8 @@
             flex-direction: column;
         }
 
-        #wallet-grid {
-            grid-template-columns: 1fr;
-        }
-
-        #motivation,
-        #crypto {
-            padding: 0 6px;
+        #motivation {
+            padding: 0 6px 12px;
         }
     }
 </style>

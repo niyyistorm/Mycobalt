@@ -1,8 +1,10 @@
 <script lang="ts">
+    import { onMount } from "svelte";
     import settings from "$lib/state/settings";
 
     import { version } from "$lib/version";
     import { t } from "$lib/i18n/translations";
+    import { getDesktopBridge } from "$lib/download";
 
     import PageNav from "$components/subnav/PageNav.svelte";
 
@@ -17,15 +19,25 @@
     import IconMusic from "@tabler/icons-svelte/IconMusic.svelte";
     import IconFileDownload from "@tabler/icons-svelte/IconFileDownload.svelte";
 
-    import IconCpu from "@tabler/icons-svelte/IconCpu.svelte";
-    import IconWorld from "@tabler/icons-svelte/IconWorld.svelte";
-
     import IconBug from "@tabler/icons-svelte/IconBug.svelte";
     import IconAdjustmentsStar from "@tabler/icons-svelte/IconAdjustmentsStar.svelte";
 
-    $: versionText = $version
-        ? `v${$version.version}-${$version.commit.slice(0, 8)}`
-        : "\xa0";
+    let desktopVersion = "";
+
+    onMount(async () => {
+        const info = await getDesktopBridge()?.getAppInfo?.().catch(() => null);
+        if (info?.appVersion) {
+            desktopVersion = info.appVersion;
+        }
+    });
+
+    $: upstreamText = $version
+        ? `cobalt v${$version.version}-${$version.commit.slice(0, 8)}`
+        : "";
+
+    $: versionText = desktopVersion
+        ? `MyCobalt v${desktopVersion}${upstreamText ? ` · ${upstreamText}` : ""}`
+        : upstreamText || "\xa0";
 </script>
 
 <PageNav
@@ -68,21 +80,6 @@
                 title={$t("settings.page.metadata")}
                 icon={IconFileDownload}
                 iconColor="green"
-            />
-        </PageNavSection>
-
-        <PageNavSection>
-            <PageNavTab
-                path="/settings/local"
-                title={$t("settings.page.local")}
-                icon={IconCpu}
-                iconColor="blue"
-            />
-            <PageNavTab
-                path="/settings/instances"
-                title={$t("settings.page.instances")}
-                icon={IconWorld}
-                iconColor="purple"
             />
         </PageNavSection>
 

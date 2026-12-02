@@ -56,43 +56,87 @@ const getCommand = (args) => {
 
 const render = async (res, streamInfo, ffargs, estimateMultiplier) => {
     let process;
+    let started = false;
+    let cleanedUp = false;
     const urls = Array.isArray(streamInfo.urls) ? streamInfo.urls : [streamInfo.urls];
-    const shutdown = () => (
-        killProcess(process),
-        closeResponse(res),
-        urls.map(destroyInternalStream)
-    );
+    const stderrChunks = [];
+    let stderrLen = 0;
+
+    const shutdown = (statusCode = 502) => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        killProcess(process);
+        if (!res.headersSent) {
+            res.status(statusCode);
+        }
+        res.end();
+        urls.map(destroyInternalStream);
+    };
 
     try {
+        const estimatedLength = await estimateTunnelLength(streamInfo, estimateMultiplier);
         const args = [
-            '-loglevel', '-8',
+            '-loglevel', 'error',
             ...ffargs,
         ];
 
         process = spawn(...getCommand(args), {
             windowsHide: true,
             stdio: [
-                'inherit', 'inherit', 'inherit',
+                'inherit', 'inherit', 'pipe',
                 'pipe'
             ],
         });
 
-        const [,,, muxOutput] = process.stdio;
+        const [, , stderrStream, muxOutput] = process.stdio;
+        stderrStream.on('data', (chunk) => {
+            if (stderrLen < 4096) {
+                stderrChunks.push(chunk);
+                stderrLen += chunk.length;
+            }
+        });
 
-        res.setHeader('Connection', 'keep-alive');
-        res.setHeader('Content-Disposition', contentDisposition(streamInfo.filename));
+        muxOutput.once('data', (firstChunk) => {
+            if (cleanedUp) return;
+            started = true;
 
-        res.setHeader(
-            'Estimated-Content-Length',
-            await estimateTunnelLength(streamInfo, estimateMultiplier)
-        );
+            res.setHeader('Connection', 'keep-alive');
+            res.setHeader('Content-Disposition', contentDisposition(streamInfo.filename));
+            res.setHeader('Estimated-Content-Length', estimatedLength);
 
-        pipe(muxOutput, res, shutdown);
+            if (res.req?.method === 'HEAD') {
+                return shutdown(200);
+            }
 
-        process.on('close', shutdown);
-        res.on('finish', shutdown);
-    } catch {
-        shutdown();
+            res.write(firstChunk);
+            pipe(muxOutput, res, () => shutdown(502));
+        });
+
+        muxOutput.on('error', () => shutdown(502));
+        muxOutput.on('close', () => {
+            if (!started) {
+                const errMsg = Buffer.concat(stderrChunks).toString('utf8').trim();
+                console.error(`[ffmpeg] empty stream output for ${streamInfo.service}${errMsg ? `: ${errMsg}` : ''}`);
+                shutdown(502);
+            }
+        });
+
+        process.on('error', (err) => {
+            console.error(`[ffmpeg] failed to spawn for ${streamInfo.service}:`, err?.message || err);
+            shutdown(502);
+        });
+        process.on('close', (code) => {
+            if (!started) {
+                const errMsg = Buffer.concat(stderrChunks).toString('utf8').trim();
+                console.error(`[ffmpeg] exited (${code}) with empty output for ${streamInfo.service}${errMsg ? `: ${errMsg}` : ''}`);
+            }
+            shutdown(502);
+        });
+        res.on('finish', () => shutdown(200));
+        res.on('close', () => shutdown(502));
+    } catch (err) {
+        console.error(`[ffmpeg] render failed for ${streamInfo.service}:`, err?.message || err);
+        shutdown(502);
     }
 }
 

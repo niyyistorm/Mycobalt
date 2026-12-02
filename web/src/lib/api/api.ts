@@ -3,13 +3,19 @@ import { get } from "svelte/store";
 import settings from "$lib/state/settings";
 
 import { getSession, resetSession } from "$lib/api/session";
+import { getDesktopBridge } from "$lib/download";
 import { currentApiURL } from "$lib/api/api-url";
 import { turnstileEnabled, turnstileSolved } from "$lib/state/turnstile";
 import cachedInfo from "$lib/state/server-info";
 import { getServerInfo } from "$lib/api/server-info";
 
 import type { Optional } from "$lib/types/generic";
-import type { CobaltAPIResponse, CobaltErrorResponse, CobaltSaveRequestBody } from "$lib/types/api";
+import type {
+    CobaltAPIResponse,
+    CobaltErrorResponse,
+    CobaltFormatsResponse,
+    CobaltSaveRequestBody
+} from "$lib/types/api";
 
 const waitForTurnstile = async () => {
     return await new Promise((resolve, reject) => {
@@ -30,7 +36,7 @@ const waitForTurnstile = async () => {
 
 const getAuthorization = async () => {
     const processing = get(settings).processing;
-    if (processing.enableCustomApiKey && processing.customApiKey.length > 0) {
+    if (!getDesktopBridge()?.isDesktop && processing.enableCustomApiKey && processing.customApiKey.length > 0) {
         return `Api-Key ${processing.customApiKey}`;
     }
 
@@ -64,7 +70,11 @@ const getAuthorization = async () => {
     }
 }
 
-const request = async (requestBody: CobaltSaveRequestBody, justRetried = false) => {
+const postJson = async <T extends { status: string }>(
+    path: string,
+    requestBody: CobaltSaveRequestBody,
+    justRetried = false
+): Promise<Optional<T | CobaltErrorResponse>> => {
     await getServerInfo();
 
     const getCachedInfo = get(cachedInfo);
@@ -79,6 +89,7 @@ const request = async (requestBody: CobaltSaveRequestBody, justRetried = false) 
     }
 
     const api = currentApiURL();
+    const endpoint = path ? `${api}${path}` : api;
     const authorization = await getAuthorization();
 
     if (authorization && typeof authorization !== "string") {
@@ -93,10 +104,10 @@ const request = async (requestBody: CobaltSaveRequestBody, justRetried = false) 
         }
     }
 
-    const response: Optional<CobaltAPIResponse> = await fetch(api, {
+    const response: Optional<T | CobaltErrorResponse> = await fetch(endpoint, {
         method: "POST",
         redirect: "manual",
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify(requestBody),
         headers: {
             "Accept": "application/json",
@@ -117,16 +128,27 @@ const request = async (requestBody: CobaltSaveRequestBody, justRetried = false) 
     });
 
     if (
-        response?.status === 'error'
-            && response?.error.code === 'error.api.auth.jwt.invalid'
+        response
+            && typeof response === 'object'
+            && 'error' in response
+            && response.status === 'error'
+            && response.error?.code === 'error.api.auth.jwt.invalid'
             && !justRetried
     ) {
         resetSession();
         await getAuthorization();
-        return request(requestBody, true);
+        return postJson<T>(path, requestBody, true);
     }
 
     return response;
+}
+
+const request = async (requestBody: CobaltSaveRequestBody) => {
+    return await postJson<CobaltAPIResponse>('', requestBody);
+}
+
+const formats = async (requestBody: CobaltSaveRequestBody) => {
+    return await postJson<CobaltFormatsResponse>('/formats', requestBody);
 }
 
 const probeCobaltTunnel = async (url: string) => {
@@ -139,5 +161,6 @@ const probeCobaltTunnel = async (url: string) => {
 
 export default {
     request,
+    formats,
     probeCobaltTunnel,
 }

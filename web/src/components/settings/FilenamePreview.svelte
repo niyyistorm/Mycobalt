@@ -24,29 +24,22 @@
         "144": "256x144",
     };
 
-    let { downloadMode, youtubeVideoCodec, audioFormat, videoQuality } =
-        $settings.save;
+    $: ({ downloadMode, youtubeVideoCodec, audioFormat } = $settings.save);
+    const effectiveQuality = "1080" as const;
+    $: youtubeVideoExt = youtubeVideoCodec === "vp9" ? "webm" : "mp4";
+    $: effectiveAudioFormat = audioFormat !== "best" ? audioFormat : "opus";
 
-    let youtubeVideoExt = youtubeVideoCodec === "vp9" ? "webm" : "mp4";
-
-    audioFormat = audioFormat !== "best" ? audioFormat : "opus";
-    videoQuality = videoQuality !== "max" ? videoQuality : "2160";
-
-    if (youtubeVideoCodec === "h264" && Number(videoQuality) > 1080) {
-        videoQuality = "1080";
-    }
-
-    let classicTags = infoBase.concat([
-        fullResolution[videoQuality],
+    $: classicTags = infoBase.concat([
+        fullResolution[effectiveQuality],
         youtubeVideoCodec,
+        ...(downloadMode === "mute" ? ["mute"] : []),
     ]);
 
-    let basicTags = [`${videoQuality}p`, youtubeVideoCodec];
-
-    if (downloadMode === "mute") {
-        classicTags.push("mute");
-        basicTags.push("mute");
-    }
+    $: basicTags = [
+        `${effectiveQuality}p`,
+        youtubeVideoCodec,
+        ...(downloadMode === "mute" ? ["mute"] : []),
+    ];
 
     $: switch ($settings.save.filenameStyle) {
         case "classic":
@@ -83,7 +76,7 @@
             <IconMusic />
         </div>
         <div class="item-text">
-            <div class="preview">{`${audioFilePreview}.${audioFormat}`}</div>
+            <div class="preview">{`${audioFilePreview}.${effectiveAudioFormat}`}</div>
             <div class="subtext description">{$t("settings.filename.preview_desc.audio")}</div>
         </div>
     </div>

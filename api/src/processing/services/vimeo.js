@@ -182,6 +182,76 @@ const getHLS = async (configURL, obj) => {
     }
 }
 
+export async function extractVimeoFormats(obj) {
+    const bearerToken = await getBearer();
+    if (!bearerToken) return { error: "fetch.fail" };
+
+    let info = await requestApiInfo(bearerToken, obj.id, obj.password);
+    if (info?.error_code === 8003) {
+        const newBearer = await getBearer(true);
+        if (!newBearer) return { error: "fetch.fail" };
+        info = await requestApiInfo(newBearer, obj.id, obj.password);
+    }
+
+    if (!info || info.error_code) {
+        return { error: "fetch.empty" };
+    }
+
+    if (info.duration > env.durationLimit) {
+        return { error: "content.too_long" };
+    }
+
+    const title = info.name?.trim() || `vimeo_${obj.id}`;
+    const author = info.user?.name?.trim();
+    const duration = Number(info.duration) || undefined;
+
+    if (obj.isAudioOnly) {
+        return {
+            service: "vimeo",
+            title,
+            author,
+            duration,
+            qualities: [{
+                id: "audio",
+                label: "Audio",
+                quality: "1080",
+                downloadMode: "audio",
+            }],
+        };
+    }
+
+    const byQuality = new Map();
+    for (const f of (info.files || [])) {
+        if (!f.rendition?.endsWith("p")) continue;
+        const q = parseInt(f.rendition, 10);
+        if (!q || byQuality.has(q)) continue;
+        byQuality.set(q, {
+            id: `${q}p`,
+            label: `${q}p`,
+            resolution: f.width && f.height ? `${f.width}x${f.height}` : undefined,
+            quality: String(q),
+            approxSize: Number(f.size) || undefined,
+            downloadMode: obj.isAudioMuted ? "mute" : "auto",
+        });
+    }
+
+    const qualities = [...byQuality.entries()]
+        .sort(([a], [b]) => b - a)
+        .map(([, item]) => item);
+
+    if (qualities.length === 0) {
+        return { error: "fetch.empty" };
+    }
+
+    return {
+        service: "vimeo",
+        title,
+        author,
+        duration,
+        qualities,
+    };
+}
+
 export default async function(obj) {
     let quality = obj.quality === "max" ? 9000 : Number(obj.quality);
     if (quality < 240) quality = 240;

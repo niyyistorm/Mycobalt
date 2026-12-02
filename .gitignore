@@ -20,3 +20,14 @@ docker-compose.yml
 
 # ide
 .vscode
+
+# MyCobalt Desktop build & bundled runtimes
+desktop/dist/
+desktop/resources-api/
+desktop/resources-node/
+
+# Local AI agent rules & session logs (excluded from public repo)
+.agent/
+docs/SESSION_DOCS.md
+AGENT_LOG.md
+TONG_KET_PHIEN_TRUOC.md

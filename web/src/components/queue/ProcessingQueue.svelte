@@ -9,11 +9,17 @@
     import { queueVisible } from "$lib/state/queue-visibility";
     import { currentTasks } from "$lib/state/task-manager/current-tasks";
     import { clearQueue, queue as readableQueue } from "$lib/state/task-manager/queue";
+    import {
+        savedVideos,
+        savedVideoRuntime,
+        reconcileSavedDownloads,
+    } from "$lib/state/saved-videos";
 
     import SectionHeading from "$components/misc/SectionHeading.svelte";
     import PopoverContainer from "$components/misc/PopoverContainer.svelte";
     import ProcessingStatus from "$components/queue/ProcessingStatus.svelte";
     import ProcessingQueueItem from "$components/queue/ProcessingQueueItem.svelte";
+    import SavedVideoQueueItem from "$components/queue/SavedVideoQueueItem.svelte";
     import ProcessingQueueStub from "$components/queue/ProcessingQueueStub.svelte";
 
     import IconX from "@tabler/icons-svelte/IconX.svelte";
@@ -23,12 +29,45 @@
     };
 
     let queue = $derived(Object.entries($readableQueue));
+    let savedList = $derived($savedVideos);
 
-    let totalProgress = $derived(queue.length ? queue.map(
-        ([, item]) => getProgress(item, $currentTasks) * 100
-    ).reduce((a, b) => a + b) / (100 * queue.length) : 0);
+    let activeSavedProgress = $derived.by(() => {
+        const active = Object.values($savedVideoRuntime).filter((r) =>
+            ["picking", "preparing", "downloading"].includes(r.status)
+        );
+        if (active.length === 0) return { activeCount: 0, progress: 0, indeterminate: false };
 
-    let indeterminate = $derived(queue.length > 0 && totalProgress === 0);
+        let knownCount = 0;
+        let knownSum = 0;
+        for (const item of active) {
+            if (item.status === "downloading" && item.totalBytes && item.totalBytes > 0) {
+                knownCount++;
+                knownSum += Math.min(1, (item.receivedBytes || 0) / item.totalBytes);
+            }
+        }
+        return {
+            activeCount: active.length,
+            progress: knownCount > 0 ? knownSum / active.length : 0,
+            indeterminate: knownCount === 0,
+        };
+    });
+
+    let totalProgress = $derived.by(() => {
+        if (activeSavedProgress.activeCount > 0) {
+            return activeSavedProgress.progress;
+        }
+        if (queue.length > 0) {
+            return queue.map(
+                ([, item]) => getProgress(item, $currentTasks) * 100
+            ).reduce((a, b) => a + b) / (100 * queue.length);
+        }
+        return 0;
+    });
+
+    let indeterminate = $derived(
+        activeSavedProgress.indeterminate
+        || (queue.length > 0 && totalProgress === 0)
+    );
 
     onNavigate(() => {
         $queueVisible = false;
@@ -37,10 +76,11 @@
     onMount(() => {
         // clear old files from storage on first page load
         clearFileStorage();
+        void reconcileSavedDownloads();
     });
 
     beforeNavigate((event) => {
-        if (event.type === "leave" && (totalProgress > 0 && totalProgress < 1)) {
+        if (event.type === "leave" && (activeSavedProgress.activeCount > 0 || (totalProgress > 0 && totalProgress < 1))) {
             event.cancel();
         }
     });
@@ -82,10 +122,13 @@
         </div>
 
         <div id="processing-list" role="list" aria-labelledby="queue-title">
+            {#each savedList as video (video.id)}
+                <SavedVideoQueueItem {video} />
+            {/each}
             {#each queue as [id, item]}
                 <ProcessingQueueItem {id} info={item} />
             {/each}
-            {#if queue.length === 0}
+            {#if savedList.length === 0 && queue.length === 0}
                 <ProcessingQueueStub />
             {/if}
         </div>

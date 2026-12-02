@@ -148,6 +148,8 @@ export default async function({ host, patternMatch, params, authType }) {
                 r = await tiktok({
                     postId: patternMatch.postId,
                     shortLink: patternMatch.shortLink,
+                    originalUrl: url.toString(),
+                    quality: params.videoQuality,
                     fullAudio: params.tiktokFullAudio,
                     isAudioOnly,
                     h265: params.allowH265,
@@ -332,7 +334,8 @@ export default async function({ host, patternMatch, params, authType }) {
             alwaysProxy: params.alwaysProxy || localProcessing === "forced",
             localProcessing,
         })
-    } catch {
+    } catch (err) {
+        console.error(`[match:${host}] unexpected error:`, err);
         return createResponse("error", {
             code: "error.api.fetch.critical",
             context: {

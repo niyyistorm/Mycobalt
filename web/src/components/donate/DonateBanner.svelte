@@ -3,15 +3,15 @@
 
     import { t } from "$lib/i18n/translations";
 
-    import Imput from "$components/icons/Imput.svelte";
     import Meowbalt from "$components/misc/Meowbalt.svelte";
+    import IconGitFork from "@tabler/icons-svelte/IconGitFork.svelte";
 </script>
 
 <header id="banner">
     <div id="banner-contents">
         <div id="banner-left">
-            <div id="imput-logo">
-                <Imput />
+            <div id="fork-logo">
+                <IconGitFork />
             </div>
             <div
                 id="banner-title"
@@ -73,17 +73,10 @@
     #banner-background-inner {
         color: white;
         transform: rotate(-10deg) scale(1.5) translateY(-70px);
-        background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="42" height="40" viewBox="2 7 21 10" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"></path></svg>');
+        background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="42" height="40" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9"></path><path d="M12 12v3"></path></svg>');
         background-repeat: repeat;
         width: 800px;
         height: 400px;
-    }
-
-    #banner-background-inner :global(.heart-icon) {
-        height: 48px;
-        width: 48px;
-        stroke-width: 1.5px;
-        margin: -6px -2.5px;
     }
 
     #banner-right :global(.meowbalt) {
@@ -103,13 +96,14 @@
         position: relative;
     }
 
-    #imput-logo {
+    #fork-logo {
         display: flex;
     }
 
-    #imput-logo :global(svg) {
-        width: 48px;
-        height: 42px;
+    #fork-logo :global(svg) {
+        width: 44px;
+        height: 44px;
+        stroke-width: 1.7px;
     }
 
     #banner-left {

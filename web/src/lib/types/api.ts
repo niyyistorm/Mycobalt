@@ -115,6 +115,27 @@ export type CobaltServerInfo = {
 export type CobaltSaveRequestBody =
     { url: string } & Partial<Omit<CobaltSettings['save'], 'savingMethod'>>;
 
+export type CobaltQualityOption = {
+    id: string,
+    label: string,
+    resolution?: string,
+    quality: string,
+    codec?: 'h264' | 'vp9' | 'av1',
+    h265?: boolean,
+    fps?: number,
+    approxSize?: number,
+    downloadMode?: 'auto' | 'audio' | 'mute',
+};
+
+export type CobaltFormatsResponse = {
+    status: 'formats',
+    service: string,
+    title: string,
+    author?: string,
+    duration?: number,
+    qualities: CobaltQualityOption[],
+};
+
 export type CobaltSessionResponse = CobaltSession | CobaltErrorResponse;
 export type CobaltServerInfoResponse = CobaltServerInfo | CobaltErrorResponse;
 

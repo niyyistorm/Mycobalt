@@ -13,7 +13,7 @@
     import IconRepeat from "@tabler/icons-svelte/IconRepeat.svelte";
 
     import IconComet from "@tabler/icons-svelte/IconComet.svelte";
-    import IconHeart from "@tabler/icons-svelte/IconHeart.svelte";
+    import IconGitFork from "@tabler/icons-svelte/IconGitFork.svelte";
     import IconInfoCircle from "@tabler/icons-svelte/IconInfoCircle.svelte";
 
     let screenWidth: number;
@@ -38,7 +38,7 @@
         </div>
         <div id="sidebar-info" class="sidebar-inner-container">
             <SidebarTab name="settings" path={settingsLink} icon={IconSettings} />
-            <SidebarTab name="donate" path="/donate" icon={IconHeart} />
+            <SidebarTab name="donate" path="/donate" icon={IconGitFork} />
             <SidebarTab name="updates" path="/updates" icon={IconComet} />
             <SidebarTab name="about" path={aboutLink} icon={IconInfoCircle} />
         </div>
