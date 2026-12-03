@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { page } from "$app/state";
     import { copyURL } from "$lib/download";
     import { t } from "$lib/i18n/translations";
     import { hapticConfirm } from "$lib/haptics";
@@ -22,8 +21,6 @@
         copyData = "",
     }: Props = $props();
 
-    const sectionURL = $derived(`${page.url.origin}${page.url.pathname}#${sectionId}`);
-
     let copied = $state(false);
 </script>
 
@@ -38,15 +35,13 @@
         </div>
     {/if}
 
-    {#if !nolink}
+    {#if !nolink && copyData}
         <button
             class="link-copy"
-            aria-label={copied
-                ? $t("button.copied")
-                : $t(`button.copy${copyData ? "" : ".section"}`)}
+            aria-label={copied ? $t("button.copied") : $t("button.copy")}
             onclick={() => {
                 if (!copied) {
-                    copyURL(copyData || sectionURL);
+                    copyURL(copyData);
                     hapticConfirm();
                     copied = true;
                     setTimeout(() => {
@@ -55,7 +50,7 @@
                 }
             }}
         >
-            <CopyIcon check={copied} regularIcon={!!copyData} />
+            <CopyIcon check={copied} regularIcon={true} />
         </button>
     {/if}
 </div>
